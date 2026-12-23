@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<title>Video Downloader</title>
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#0e1116; --card:#161b22; --card2:#1b2230; --line:#263041;
+    --text:#e8ecf1; --muted:#8b98ab; --accent:#2f81f7; --ok:#2ea043; --bad:#f85149;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--text); min-height:100vh;
+    font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    padding:18px 14px 34px; max-width:640px; margin:0 auto;
+  }
+  header{margin-bottom:18px}
+  h1{font-size:20px; margin:0 0 4px; letter-spacing:-.01em}
+  header p{margin:0; color:var(--muted); font-size:13px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px}
+  label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px}
+  textarea,input[type=url]{
+    width:100%; padding:12px; border-radius:10px; border:1px solid #2c3646;
+    background:#0e1116; color:var(--text); font-size:16px; font-family:inherit;
+    resize:vertical; min-height:52px;
+  }
+  textarea:focus,input:focus{outline:2px solid rgba(47,129,247,.55); outline-offset:1px}
+  button{
+    font:inherit; font-weight:600; border:0; border-radius:10px; padding:13px 16px;
+    background:var(--accent); color:#fff; width:100%; margin-top:10px; cursor:pointer;
+  }
+  button:disabled{opacity:.45; cursor:not-allowed}
+  button.ghost{background:#21262d; color:var(--text); border:1px solid var(--line)}
+  button.danger{background:#3a1d1f; color:#ff9c96; border:1px solid #5c2a2d}
+  .row{display:flex; gap:10px}
+  .row > *{flex:1}
+  .thumb{width:100%; border-radius:10px; display:block; background:#0b0e13; aspect-ratio:16/9; object-fit:cover}
+  .vtitle{font-size:15px; font-weight:600; margin:10px 0 2px; line-height:1.35}
+  .vmeta{font-size:12.5px; color:var(--muted); margin:0}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:4px}
+  .chip{
+    width:auto; margin:0; flex:0 0 auto;
+    border:1px solid var(--line); background:var(--card2); color:var(--text);
+    padding:9px 14px; border-radius:999px; font-size:14px; font-weight:500; cursor:pointer;
+  }
+  .chip.on{border-color:var(--accent); background:rgba(47,129,247,.18); color:#cfe3ff}
+  .bar{height:10px; border-radius:999px; background:#0b0e13; overflow:hidden; border:1px solid var(--line)}
+  .bar > i{display:block; height:100%; width:0%; background:linear-gradient(90deg,#2f81f7,#57abff); transition:width .35s ease}
+  .stats{display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted); margin-top:8px}
+  .msg{font-size:13.5px; border-radius:10px; padding:11px 12px; margin-top:10px; display:none}
+  .msg.err{display:block; background:#3a1d1f; border:1px solid #5c2a2d; color:#ffb4ae}
+  .msg.ok{display:block; background:#12291a; border:1px solid #1f5130; color:#9ae6b4}
+  .hidden{display:none !important}
+  a.dl{
+    display:block; text-align:center; text-decoration:none; font-weight:700; font-size:16px;
+    background:var(--ok); color:#fff; padding:14px; border-radius:10px; margin-top:12px;
+  }
+  footer{margin-top:26px; text-align:center; color:#5d6b7f; font-size:11.5px; line-height:1.6}
+  .spin{display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.35);
+    border-top-color:#fff; border-radius:50%; animation:sp .8s linear infinite; vertical-align:-2px; margin-right:7px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Video Downloader</h1>
+  <p>Link paste karo, quality chuno, file phone me utar jayegi.</p>
+</header>
+
+<div class="card">
+  <label for="url">Video ka link</label>
+  <textarea id="url" placeholder="https://www.youtube.com/watch?v=..." autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+  <button id="checkBtn">Link check karo</button>
+  <div id="err" class="msg"></div>
+</div>
+
+<div id="infoCard" class="card hidden">
+  <img id="thumb" class="thumb" alt="">
+  <div class="vtitle" id="vtitle"></div>
+  <p class="vmeta" id="vmeta"></p>
+  <label style="margin-top:14px">Quality</label>
+  <div class="chips" id="chips"></div>
+  <button id="startBtn">Download shuru karo</button>
+</div>
+
+<div id="progCard" class="card hidden">
+  <div style="font-size:14px; font-weight:600; margin-bottom:10px" id="pTitle">Download ho raha hai…</div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="stats"><span id="pct">0%</span><span id="pspeed">—</span></div>
+  <div id="pmsg" class="msg"></div>
+  <a id="dlLink" class="dl hidden" href="#">File phone me save karo</a>
+  <button id="cancelBtn" class="ghost">Cancel</button>
+</div>
+
+<footer>
+  v__VERSION__ · built __STAMP__<br>
+  Sirf personal use ke liye. Jo video download karo, uska haq tumhara hona chahiye.
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let info = null, selected = null, jobId = null, timer = null;
+
+function fmtBytes(n){
+  if(!n) return "—";
+  const u = ["B","KB","MB","GB"]; let i = 0; let v = n;
+  while(v >= 1024 && i < u.length-1){ v /= 1024; i++; }
+  return v.toFixed(v < 10 && i > 0 ? 1 : 0) + " " + u[i];
+}
+function fmtTime(s){
+  if(s === null || s === undefined) return "—";
+  s = Math.max(0, Math.round(s));
+  const m = Math.floor(s/60), sec = s%60;
+  if(m >= 60){ const h = Math.floor(m/60); return h + "h " + (m%60) + "m"; }
+  return m ? m + "m " + sec + "s" : sec + "s";
+}
+function showErr(el, text){ el.textContent = text; el.className = "msg err"; }
+function hide(el){ el.className = "msg"; el.textContent = ""; }
+
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  if(r.status === 401){ location.reload(); throw new Error("login"); }
+  let data = null;
+  try{ data = await r.json(); }catch(e){ data = {}; }
+  if(!r.ok) throw new Error(data.detail || ("HTTP " + r.status));
+  return data;
+}
+
+$("checkBtn").addEventListener("click", async () => {
+  const url = $("url").value.trim();
+  hide($("err"));
+  $("infoCard").classList.add("hidden");
+  if(!url){ showErr($("err"), "Pehle link paste karo."); return; }
+  $("checkBtn").disabled = true;
+  $("checkBtn").innerHTML = '<span class="spin"></span>Check ho raha hai…';
+  try{
+    info = await api("/api/info?url=" + encodeURIComponent(url));
+    renderInfo(info);
+  }catch(e){
+    if(e.message !== "login") showErr($("err"), e.message);
+  }finally{
+    $("checkBtn").disabled = false;
+    $("checkBtn").textContent = "Link check karo";
+  }
+});
+
+function renderInfo(d){
+  $("thumb").src = d.thumbnail || "";
+  $("thumb").classList.toggle("hidden", !d.thumbnail);
+  $("vtitle").textContent = d.title || "Untitled";
+  const bits = [];
+  if(d.uploader) bits.push(d.uploader);
+  if(d.duration) bits.push(fmtTime(d.duration));
+  if(d.is_live) bits.push("LIVE");
+  $("vmeta").textContent = bits.join(" · ");
+
+  const want = [144,240,360,480,720,1080,1440,2160];
+  const have = (d.heights && d.heights.length) ? d.heights : [360];
+  const list = want.filter(h => have.includes(h));
+  have.forEach(h => { if(!list.includes(h)) list.push(h); });
+  if(!list.length) list.push(360);
+
+  const chips = $("chips");
+  chips.innerHTML = "";
+  list.forEach((h, i) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (h === 360 || (i === 0 && !list.includes(360)) ? " on" : "");
+    b.textContent = h + "p";
+    b.dataset.q = String(h);
+    b.onclick = () => {
+      [...chips.children].forEach(c => c.classList.remove("on"));
+      b.classList.add("on");
+      selected = String(h);
+    };
+    chips.appendChild(b);
+  });
+  if(d.has_audio){
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = "Sirf audio (MP3)"; b.dataset.q = "audio";
+    b.onclick = () => {
+      [...chips.children].forEach(c => c.classList.remove("on"));
+      b.classList.add("on"); selected = "audio";
+    };
+    chips.appendChild(b);
+  }
+  const on = chips.querySelector(".chip.on");
+  selected = on ? on.dataset.q : String(list[0]);
+
+  $("infoCard").classList.remove("hidden");
+  $("progCard").classList.add("hidden");
+  $("infoCard").scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+$("startBtn").addEventListener("click", async () => {
+  const url = $("url").value.trim();
+  if(!url) return;
+  $("startBtn").disabled = true;
+  hide($("err"));
+  try{
+    const j = await api("/api/jobs", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({url, quality: selected || "360"})
+    });
+    jobId = j.id;
+    $("progCard").classList.remove("hidden");
+    $("dlLink").classList.add("hidden");
+    $("cancelBtn").classList.remove("hidden");
+    $("cancelBtn").disabled = false;
+    $("pTitle").textContent = "Download ho raha hai…";
+    hide($("pmsg"));
+    $("bar").style.width = "0%";
+    $("pct").textContent = "0%";
+    $("pspeed").textContent = "—";
+    $("progCard").scrollIntoView({behavior:"smooth", block:"nearest"});
+    poll();
+  }catch(e){
+    if(e.message !== "login") showErr($("err"), e.message);
+  }finally{
+    $("startBtn").disabled = false;
+  }
+});
+
+function poll(){
+  clearInterval(timer);
+  timer = setInterval(async () => {
+    if(!jobId) return;
+    let j;
+    try{ j = await api("/api/jobs/" + jobId); }
+    catch(e){ clearInterval(timer); return; }
+
+    $("bar").style.width = (j.percent || 0) + "%";
+    $("pct").textContent = (j.percent || 0).toFixed(0) + "%" +
+      (j.total ? " · " + fmtBytes(j.downloaded) + " / " + fmtBytes(j.total) : "");
+    $("pspeed").textContent = j.speed ? fmtBytes(j.speed) + "/s" : (j.eta ? "baaki " + fmtTime(j.eta) : "—");
+
+    if(j.status === "done"){
+      clearInterval(timer);
+      $("bar").style.width = "100%";
+      $("pct").textContent = "100% · " + fmtBytes(j.total);
+      $("pspeed").textContent = "taiyaar";
+      $("pTitle").textContent = j.title || "Download taiyaar hai";
+      $("cancelBtn").classList.add("hidden");
+      const a = $("dlLink");
+      a.href = "/api/jobs/" + jobId + "/file";
+      a.textContent = "File phone me save karo (" + fmtBytes(j.total) + ")";
+      a.classList.remove("hidden");
+    } else if(j.status === "error" || j.status === "cancelled"){
+      clearInterval(timer);
+      $("pTitle").textContent = j.status === "cancelled" ? "Cancel ho gaya" : "Download fail hua";
+      showErr($("pmsg"), j.error || "Kuch galat ho gaya.");
+      $("cancelBtn").classList.add("hidden");
+    }
+  }, 1500);
+}
+
+$("cancelBtn").addEventListener("click", async () => {
+  if(!jobId) return;
+  $("cancelBtn").disabled = true;
+  try{ await api("/api/jobs/" + jobId + "/cancel", {method:"POST"}); }catch(e){}
+});
+
+$("url").addEventListener("keydown", (e) => {
+  if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("checkBtn").click(); }
+});
+</script>
+</body>
+</html>
